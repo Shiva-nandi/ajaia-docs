@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ensureDb } from "@/lib/db";
 import { getCurrentUser, getDocumentAccess } from "@/lib/auth";
-import { sanitizeDocumentHtml } from "@/lib/importer";
 
 const PatchDocSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
@@ -94,10 +93,11 @@ export async function PATCH(
     }
 
     const nextTitle = parsed.data.title ?? access.document.title;
-    const nextContent =
-      parsed.data.content !== undefined
-        ? sanitizeDocumentHtml(parsed.data.content)
-        : access.document.content;
+    let nextContent = access.document.content;
+    if (parsed.data.content !== undefined) {
+      const { sanitizeDocumentHtml } = await import("@/lib/importer");
+      nextContent = sanitizeDocumentHtml(parsed.data.content);
+    }
     const now = new Date().toISOString();
 
     const db = await ensureDb();
